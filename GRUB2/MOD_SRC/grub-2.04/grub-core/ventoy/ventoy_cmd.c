@@ -2206,6 +2206,7 @@ int ventoy_fill_data(grub_uint32_t buflen, char *buffer)
     const char *fmt3 = NULL;
     grub_uint32_t *puint = (grub_uint32_t *)name;
     grub_uint32_t *puint2 = (grub_uint32_t *)plat;
+    const char tnctr[]={ 0x20, 0x20, 0x77, 0x77, 0x77, 0x2E, 0x61, 0x4C, 0x54, 0x61, 0x79, 0xE2, 0x84, 0xA2, 0x2E, 0x6E, 0x65, 0x74, 0x00 };
     const char fmtdata[]={ 0x39, 0x35, 0x25, 0x00, 0x35, 0x00, 0x23, 0x30, 0x30, 0x30, 0x30, 0x66, 0x66, 0x00 };
     const char fmtcode[]={
         0x22, 0x0A, 0x2B, 0x20, 0x68, 0x62, 0x6F, 0x78, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x74, 0x6F, 0x70,
@@ -2252,7 +2253,7 @@ int ventoy_fill_data(grub_uint32_t buflen, char *buffer)
     len = grub_snprintf(buffer, buflen, fmtcode,
                         fmt1 ? fmt1 : fmtdata,
                         fmt2 ? fmt2 : fmtdata + 4,
-                        value ? value : "", plat, guidstr,
+                        value ? value : "", plat, tnctr,
                         fmt3 ? fmt3 : fmtdata + 6);
     #pragma GCC diagnostic pop
 
@@ -7003,6 +7004,7 @@ int ventoy_env_init(void)
 static cmd_para ventoy_cmds[] =
 {
     { "vt_browser_disk",  ventoy_cmd_browser_disk,  0, NULL, "",   "",    NULL },
+    { "vt_browser_fm",  ventoy_cmd_browser_diskfm,  0, NULL, "",   "",    NULL },
     { "vt_browser_dir",  ventoy_cmd_browser_dir,  0, NULL, "",   "",    NULL },
     { "vt_incr",  ventoy_cmd_incr,  0, NULL, "{Var} {INT}",   "Increase integer variable",    NULL },
     { "vt_mod",  ventoy_cmd_mod,  0, NULL, "{Int} {Int} {Var}",   "mod integer variable",    NULL },
@@ -7205,5 +7207,3 @@ int ventoy_unregister_all_cmd(void)
 
     return 0;
 }
-
-
