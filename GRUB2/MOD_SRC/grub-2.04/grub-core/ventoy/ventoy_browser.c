@@ -247,13 +247,11 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
 
     fs->fs_label(dev, &Label);
 
-    g_partition_size = (grub_uint64_t)partition->len
-                       << disk->log_sector_size;
+    g_partition_size = (grub_uint64_t)partition->len << disk->log_sector_size;
 
-    grub_snprintf(part_buf, sizeof(part_buf), "[%s] [%s] %llu", Label ? Label : "",
-                  fs->name, (unsigned long long)g_partition_size);
-
+    grub_snprintf(part_buf, sizeof(part_buf), "[%s] [%s] %llu", Label ? Label : "", fs->name, (unsigned long long)g_partition_size);
     grub_env_set("part_size", part_buf);
+    grub_env_export("part_size");
 
     if (ventoy_check_file_exist("(%s)/.ventoyignore", partname))
     {
