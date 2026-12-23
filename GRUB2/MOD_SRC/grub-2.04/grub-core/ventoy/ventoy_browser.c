@@ -216,11 +216,11 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
 {
     char partname[64];
     char buf[64];
+    char size[32];
     grub_device_t dev;
     grub_fs_t fs;
     char *Label = NULL;
-
-    (void)data;
+    browser_mbuf *mbuf = (browser_mbuf *)data;
 
     if (partition->number == 1 && g_vtoy_dev && grub_strcmp(disk->name, g_vtoy_dev) == 0)
     {
@@ -251,10 +251,15 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
     }
 
     grub_snprintf(buf, sizeof(buf), "0x%lx", (ulong)fs);
-    grub_env_set("bs", buf);
-    grub_env_export("bs");
+
+    grub_snprintf(size, sizeof(size), "%s", grub_get_human_size(partition->len << disk->log_sector_size, GRUB_HUMAN_SIZE_SHORT));
+
+    browser_ssprintf(mbuf, "ventoy_filemanager_entry \"%s\" \"%s\" \"%s\" \"%s\" \"%s\"\n", partname, Label ? Label : "", fs->name, size, buf);
+
+    ventoy_browser_mbuf_extend(mbuf);
 
     grub_device_close(dev);
+
     return 0;
 }
 
