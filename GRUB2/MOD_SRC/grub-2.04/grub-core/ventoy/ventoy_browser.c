@@ -218,26 +218,30 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
     char partname[64];
     char part_buf[256];
     char buf[64];
+
     grub_device_t dev;
     grub_fs_t fs;
     char *Label = NULL;
+    browser_mbuf *mbuf = (browser_mbuf *)data;
 
-    (void)data;
+    (void)mbuf;
 
     if (partition->number == 1 && g_vtoy_dev && grub_strcmp(disk->name, g_vtoy_dev) == 0)
     {
         return 0;
     }
 
-    grub_snprintf(partname, sizeof(partname) - 1, "%s,%d", disk->name, partition->number + 1);
+    grub_snprintf(partname, sizeof(partname), "%s,%d", disk->name, partition->number + 1);
 
     dev = grub_device_open(partname);
+
     if (!dev)
     {
         return 0;
     }
 
     fs = grub_fs_probe(dev);
+
     if (!fs)
     {
         grub_device_close(dev);
@@ -248,7 +252,9 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
 
     g_partition_size = (grub_uint64_t)partition->len << disk->log_sector_size;
 
-    grub_snprintf(part_buf, sizeof(part_buf), "[%s] [%s] %llu", Label ? Label : "", fs->name, (unsigned long long)g_partition_size);
+    grub_snprintf(part_buf, sizeof(part_buf), "[%s] [%s] %s", Label ? Label : "", fs->name,
+        grub_get_human_size(g_partition_size, GRUB_HUMAN_SIZE_SHORT));
+
     grub_env_set("part_size", part_buf);
     grub_env_export("part_size");
 
@@ -259,10 +265,12 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
     }
 
     grub_snprintf(buf, sizeof(buf), "0x%lx", (ulong)fs);
+
     grub_env_set("bs", buf);
     grub_env_export("bs");
 
     grub_device_close(dev);
+
     return 0;
 }
 
