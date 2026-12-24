@@ -221,7 +221,6 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
     grub_device_t dev;
     grub_fs_t fs;
     char *Label = NULL;
-    browser_mbuf *mbuf = (browser_mbuf *)data;
 
     (void)data;
 
