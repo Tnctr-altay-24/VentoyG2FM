@@ -213,7 +213,7 @@ static int ventoy_browser_iterate_partition(struct grub_disk *disk, const grub_p
     return 0;
 }
 
-static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_partition_t partition, void *data)
+static int ventoy_browser_iterate_partition(struct grub_disk *disk, const grub_partition_t partition, void *data)
 {
     char partname[64];
     char part_buf[256];
@@ -232,6 +232,11 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
     }
 
     grub_snprintf(partname, sizeof(partname), "%s,%d", disk->name, partition->number + 1);
+
+    if (ventoy_check_file_exist("(%s)/.ventoyignore", partname))
+    {
+        return 0;
+    }
 
     dev = grub_device_open(partname);
 
@@ -252,17 +257,11 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
 
     g_partition_size = (grub_uint64_t)partition->len << disk->log_sector_size;
 
-    grub_snprintf(part_buf, sizeof(part_buf), "[%s] [%s] %s", Label ? Label : "", fs->name,
+    grub_snprintf(part_buf, sizeof(part_buf), "[%s] [%s] %s", Label ? Label : "", fs->name, 
         grub_get_human_size(g_partition_size, GRUB_HUMAN_SIZE_SHORT));
 
     grub_env_set("part_size", part_buf);
     grub_env_export("part_size");
-
-    if (ventoy_check_file_exist("(%s)/.ventoyignore", partname))
-    {
-        grub_device_close(dev);
-        return 0;
-    }
 
     grub_snprintf(buf, sizeof(buf), "0x%lx", (ulong)fs);
 
