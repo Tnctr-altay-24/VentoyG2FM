@@ -45,6 +45,7 @@ static grub_fs_t g_menu_fs = NULL;
 static char *g_menu_device = NULL;
 static grub_device_t g_menu_dev = NULL;
 static char g_menu_path_buf[1024];
+static grub_uint64_t g_partition_size = 0;
 static int g_menu_path_len = 0;
 static browser_node *g_browser_list = NULL;
 
@@ -220,6 +221,7 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
     grub_device_t dev;
     grub_fs_t fs;
     char *Label = NULL;
+    browser_mbuf *mbuf = (browser_mbuf *)data;
 
     (void)data;
 
@@ -251,8 +253,13 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
         return 0;
     }
 
-    grub_snprintf(size_buf, sizeof(size_buf), "%s", grub_get_human_size(
-        (grub_uint64_t)partition->len << disk->log_sector_size, GRUB_HUMAN_SIZE_SHORT));
+    g_partition_size = (grub_uint64_t)partition->len << disk->log_sector_size;
+
+    grub_snprintf(size_buf, sizeof(size_buf), "%-10s (%s,%s%d) [%s] [%s] %s",
+        "DISK", disk->name, partition->msdostype == 0xee ? "gpt" : "msdos",
+        partition->number + 1, Label ? Label : "", fs->name,
+        grub_get_human_size(g_partition_size, GRUB_HUMAN_SIZE_SHORT));
+
     grub_env_set("part_size", size_buf);
     grub_env_export("part_size");
 
