@@ -213,7 +213,7 @@ static int ventoy_browser_iterate_partition(struct grub_disk *disk, const grub_p
     return 0;
 }
 
-static int ventoy_browser_iterate_partition(struct grub_disk *disk, const grub_partition_t partition, void *data)
+static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_partition_t partition, void *data)
 {
     char partname[64];
     char part_buf[256];
