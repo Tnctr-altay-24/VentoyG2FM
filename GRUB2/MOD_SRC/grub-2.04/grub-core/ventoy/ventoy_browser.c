@@ -263,8 +263,11 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
     grub_snprintf(bs, sizeof(bs), "0x%lx", (ulong)fs);
 
     /* Üretilen her bölümün kendi partname, size_buf ve bs değeri menüye eklenir */
-    browser_ssprintf(mbuf, "vt_add_part_menu \"vtoydisk\" \"%s\" \"%s\" \"%s\"\n",
-        partname, size_buf, bs);
+    browser_ssprintf(mbuf, "vt_browser_fm menuentry \"%s\" --class=vtoydisk {\n"
+                       "    set bs=\"%s\"\n"
+                       "    export bs\n"
+                       "    vt_browser_dir \"%s\" \"%s\" /\n"
+                       "}\n", size_buf, bs, partname, bs);
 
     if (Label)
     {
