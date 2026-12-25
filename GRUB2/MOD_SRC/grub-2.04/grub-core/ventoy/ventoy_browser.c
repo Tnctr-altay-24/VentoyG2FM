@@ -46,8 +46,8 @@ static char *g_menu_device = NULL;
 static grub_device_t g_menu_dev = NULL;
 static char g_menu_path_buf[1024];
 static int g_menu_path_len = 0;
-static grub_uint64_t g_partition_size = 0;
 static browser_node *g_browser_list = NULL;
+grub_uint64_t total_bytes = 0;
 
 static int ventoy_browser_strcmp(char *str1, char *str2)
 {
@@ -216,58 +216,57 @@ static int ventoy_browser_iterate_partition(struct grub_disk *disk, const grub_p
 static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_partition_t partition, void *data)
 {
     char partname[64];
-    char size_buf[256];
+    char env_name[64];
     char buf[64];
-
-    grub_device_t dev = NULL;
-    grub_fs_t fs = NULL;
+    char size_buf[64];
+    grub_device_t dev;
+    grub_fs_t fs;
     char *Label = NULL;
 
-    browser_mbuf *mbuf = (browser_mbuf *)data;
+    (void)data;
 
-    if (!disk || !partition || !mbuf)
+    if (partition->number == 1 && g_vtoy_dev && grub_strcmp(disk->name, g_vtoy_dev) == 0) {
         return 0;
+    }
 
-    if (partition->number == 1 && g_vtoy_dev && grub_strcmp(disk->name, g_vtoy_dev) == 0)
-        return 0;
-
-    if (partition->msdostype == 0xee)
-        grub_snprintf(partname, sizeof(partname), "%s,gpt%d", disk->name, partition->number + 1);
-    else
-        grub_snprintf(partname, sizeof(partname), "%s,%d", disk->name, partition->number + 1);
-
+    grub_snprintf(partname, sizeof(partname) - 1, "%s,%d", disk->name, partition->number + 1);
     dev = grub_device_open(partname);
-    if (!dev)
+    if (!dev) {
         return 0;
+    }
 
     fs = grub_fs_probe(dev);
-    if (!fs)
-        goto cleanup;
+    if (!fs) {
+        grub_device_close(dev);
+        return 0;
+    }
 
-    if (fs->fs_label)
+    if (fs->fs_label) {
         fs->fs_label(dev, &Label);
+    }
 
-    if (ventoy_check_file_exist("(%s)/.ventoyignore", partname))
-        goto cleanup;
+    if (ventoy_check_file_exist("(%s)/.ventoyignore", partname)) {
+        if (Label) grub_free(Label);
+        grub_device_close(dev);
+        return 0;
+    }
 
-    grub_snprintf(size_buf, sizeof(size_buf), "DISK (%s) [%s] [%s] [%s]", partname, Label ? Label : "",
-        fs->name, grub_get_human_size(g_partition_size, GRUB_HUMAN_SIZE_SHORT));
+    grub_uint64_t total_bytes = grub_partition_get_len(partition) << GRUB_DISK_SECTOR_BITS;
+    grub_snprintf(size_buf, sizeof(size_buf), "%s", grub_get_human_size(total_bytes, GRUB_HUMAN_SIZE_SHORT));
 
-    browser_ssprintf(mbuf, "submenu \"%s\" {\n}\n", size_buf);
-
-    grub_env_set("part_size", size_buf);
-    grub_env_export("part_size");
+    grub_snprintf(env_name, sizeof(env_name), "pt_size%s_%d", disk->name, partition->number + 1);
+    grub_env_set(env_name, size_buf);
+    grub_env_export(env_name);
 
     grub_snprintf(buf, sizeof(buf), "0x%lx", (ulong)fs);
     grub_env_set("bs", buf);
     grub_env_export("bs");
 
-    ventoy_browser_mbuf_extend(mbuf);
+    if (Label) {
+        grub_free(Label);
+    }
 
-cleanup:
-    if (dev)
-        grub_device_close(dev);
-
+    grub_device_close(dev);
     return 0;
 }
 
