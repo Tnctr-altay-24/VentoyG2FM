@@ -274,10 +274,15 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
             "}\n",
             title);
     }
-
-    grub_snprintf(buf, sizeof(buf), "0x%lx", (ulong)fs);
-    grub_env_set("bs", buf);
-    grub_env_export("bs");
+    else
+    {
+        browser_ssprintf(mbuf, "menuentry \"%s\" --class=vtoydisk {\n"
+            "    set bs=0x%lx\n"
+            "    export bs\n"
+            "    vt_browser_dir %s,%d 0x%lx /\n"
+            "}\n",
+            title, (ulong)fs, disk->name, partition->number + 1, (ulong)fs);
+    }
 
     ventoy_browser_mbuf_extend(mbuf);
 
