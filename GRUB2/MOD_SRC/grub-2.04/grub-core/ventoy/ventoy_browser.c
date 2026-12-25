@@ -46,6 +46,7 @@ static char *g_menu_device = NULL;
 static grub_device_t g_menu_dev = NULL;
 static char g_menu_path_buf[1024];
 static int g_menu_path_len = 0;
+static grub_uint64_t g_partition_size = 0;
 static browser_node *g_browser_list = NULL;
 
 static int ventoy_browser_strcmp(char *str1, char *str2)
