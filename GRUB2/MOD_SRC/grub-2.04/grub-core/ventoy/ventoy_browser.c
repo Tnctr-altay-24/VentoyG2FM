@@ -46,6 +46,7 @@ static char *g_menu_device = NULL;
 static grub_device_t g_menu_dev = NULL;
 static char g_menu_path_buf[1024];
 static int g_menu_path_len = 0;
+static grub_uint64_t g_partition_size = 0;
 static browser_node *g_browser_list = NULL;
 
 static int ventoy_browser_strcmp(char *str1, char *str2)
@@ -215,13 +216,12 @@ static int ventoy_browser_iterate_partition(struct grub_disk *disk, const grub_p
 static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_partition_t partition, void *data)
 {
     char partname[64];
-    char title[256];
+    char size_buf[256];
+    char bs[64];
     grub_device_t dev;
     grub_fs_t fs;
     char *Label = NULL;
     browser_mbuf *mbuf = (browser_mbuf *)data;
-
-    (void)data;
 
     if (partition->number == 1 && g_vtoy_dev && grub_strcmp(disk->name, g_vtoy_dev) == 0)
     {
@@ -247,42 +247,30 @@ static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_
 
     if (ventoy_check_file_exist("(%s)/.ventoyignore", partname))
     {
+        if (Label) grub_free(Label);
+        grub_device_close(dev);
         return 0;
     }
 
-    if (g_tree_view_menu_style == 0)
-    {
-        grub_snprintf(title, sizeof(title), "%-10s (%s,%s%d) [%s] %s %s", 
-            "DISK", disk->name, partition->msdostype == 0xee ? "gpt" : "msdos", 
-            partition->number + 1, (Label ? Label : ""), fs->name, 
-            grub_get_human_size(partition->len << disk->log_sector_size, GRUB_HUMAN_SIZE_SHORT));
-    }
-    else
-    {
-        grub_snprintf(title, sizeof(title), "(%s,%s%d) [%s] %s %s", 
-            disk->name, partition->msdostype == 0xee ? "gpt" : "msdos", 
-            partition->number + 1, (Label ? Label : ""), fs->name, 
-            grub_get_human_size(partition->len << disk->log_sector_size, GRUB_HUMAN_SIZE_SHORT));
-    }
+    g_partition_size = (grub_uint64_t)partition->len << disk->log_sector_size;
 
-    if (ventoy_get_fs_type(fs->name) >= ventoy_fs_max)
-    {
-        browser_ssprintf(mbuf, "menuentry \"%s\" --class=vtoydisk {\n"
-            "   echo \"unsupported file system type!\" \n"
-            "   ventoy_pause\n"
-            "}\n",
-            title);
-    }
-    else
-    {
-        browser_ssprintf(mbuf, "menuentry \"%s\" --class=vtoydisk {\n"
-            "    set bs=0x%lx\n"
-            "    export bs\n"
-            "    vt_browser_dir %s,%d 0x%lx /\n"
-            "}\n",
-            title, (ulong)fs, disk->name, partition->number + 1, (ulong)fs);
-    }
+    grub_snprintf(size_buf, sizeof(size_buf), "%-10s (%s,%s%d) [%s] [%s] %s",
+        "DISK", disk->name, partition->msdostype == 0xee ? "gpt" : "msdos",
+        partition->number + 1, Label ? Label : "", fs->name,
+        grub_get_human_size(g_partition_size, GRUB_HUMAN_SIZE_SHORT));
 
+    /* Her bölüm için kendi fs adresini bs içine üretir */
+    grub_snprintf(bs, sizeof(bs), "0x%lx", (ulong)fs);
+
+    /* Üretilen her bölümün kendi partname, size_buf ve bs değeri menüye eklenir */
+    browser_ssprintf(mbuf, "vt_add_part_menu \"vtoydisk\" \"%s\" \"%s\" \"%s\"\n",
+        partname, size_buf, bs);
+
+    if (Label)
+    {
+        grub_free(Label);
+    }
+    grub_device_close(dev);
     ventoy_browser_mbuf_extend(mbuf);
 
     return 0;
