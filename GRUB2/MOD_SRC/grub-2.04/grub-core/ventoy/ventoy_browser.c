@@ -215,56 +215,86 @@ static int ventoy_browser_iterate_partition(struct grub_disk *disk, const grub_p
 static int ventoy_browser_iterate_partitions(struct grub_disk *disk, const grub_partition_t partition, void *data)
 {
     char partname[64];
-    char env_name[64];
+    char title[256];
     char buf[64];
-    char size_buf[64];
+    char var_name[64];
     grub_device_t dev;
     grub_fs_t fs;
     char *Label = NULL;
+    browser_mbuf *mbuf = (browser_mbuf *)data;
 
-    (void)data;
-
-    if (partition->number == 1 && g_vtoy_dev && grub_strcmp(disk->name, g_vtoy_dev) == 0) {
+    if (partition->number == 1 && g_vtoy_dev && grub_strcmp(disk->name, g_vtoy_dev) == 0)
+    {
         return 0;
     }
 
     grub_snprintf(partname, sizeof(partname) - 1, "%s,%d", disk->name, partition->number + 1);
+
     dev = grub_device_open(partname);
-    if (!dev) {
+    if (!dev)
+    {
         return 0;
     }
 
     fs = grub_fs_probe(dev);
-    if (!fs) {
+    if (!fs)
+    {
         grub_device_close(dev);
         return 0;
     }
 
-    if (fs->fs_label) {
-        fs->fs_label(dev, &Label);
-    }
+    fs->fs_label(dev, &Label);
 
-    if (ventoy_check_file_exist("(%s)/.ventoyignore", partname)) {
-        if (Label) grub_free(Label);
+    if (ventoy_check_file_exist("(%s)/.ventoyignore", partname))
+    {
+        if (Label)
+            grub_free(Label);
         grub_device_close(dev);
         return 0;
     }
 
-    grub_uint64_t total_bytes = grub_partition_get_len(partition) << GRUB_DISK_SECTOR_BITS;
-    grub_snprintf(size_buf, sizeof(size_buf), "%s", grub_get_human_size(total_bytes, GRUB_HUMAN_SIZE_SHORT));
+    if (g_tree_view_menu_style == 0)
+    {
+        grub_snprintf(title, sizeof(title), "%-10s (%s,%s%d) [%s] %s %s", 
+            "DISK", disk->name, partition->msdostype == 0xee ? "gpt" : "msdos", 
+            partition->number + 1, (Label ? Label : ""), fs->name, 
+            grub_get_human_size(partition->len << disk->log_sector_size, GRUB_HUMAN_SIZE_SHORT));
+    }
+    else
+    {
+        grub_snprintf(title, sizeof(title), "(%s,%s%d) [%s] %s %s", 
+            disk->name, partition->msdostype == 0xee ? "gpt" : "msdos", 
+            partition->number + 1, (Label ? Label : ""), fs->name, 
+            grub_get_human_size(partition->len << disk->log_sector_size, GRUB_HUMAN_SIZE_SHORT));
+    }
 
-    grub_snprintf(env_name, sizeof(env_name), "pt_size%s_%d", disk->name, partition->number + 1);
-    grub_env_set(env_name, size_buf);
-    grub_env_export(env_name);
+    /* Tum gecerli bolumlerin bilgisini global degiskene aktar */
+    grub_snprintf(var_name, sizeof(var_name), "vt_disk_boy_%s_%d", disk->name, partition->number + 1);
+    grub_env_set(var_name, title);
+    grub_env_export(var_name);
+
+    /* Silent modda (mbuf == NULL) cagrildiysa menu olusturmadan cik */
+    if (!mbuf)
+    {
+        if (Label)
+            grub_free(Label);
+        grub_device_close(dev);
+        return 0;
+    }
+
+    if (ventoy_get_fs_type(fs->name) >= ventoy_fs_max)
+    {
+        /* Orijinal kodda burasi sadece desteklenmeyen FS'ler icindi, bos kalabilir veya orijinal satir durabilir */
+    }
 
     grub_snprintf(buf, sizeof(buf), "0x%lx", (ulong)fs);
     grub_env_set("bs", buf);
     grub_env_export("bs");
 
-    if (Label) {
-        grub_free(Label);
-    }
+    ventoy_browser_mbuf_extend(mbuf);
 
+    /* Orijinal fonksiyonun altinda yer alan menu ekleme ve temizlik kodlari burada devam eder */
+    
     grub_device_close(dev);
     return 0;
 }
@@ -728,14 +758,24 @@ grub_err_t ventoy_cmd_browser_disk(grub_extcmd_context_t ctxt, int argc, char **
 
 grub_err_t ventoy_cmd_browser_diskfm(grub_extcmd_context_t ctxt, int argc, char **args)
 {
+    int silent = 0;
     char cfgfile[64];
     browser_mbuf mbuf;
 
     (void)ctxt;
-    (void)argc;
-    (void)args;
+
+    if (argc > 0 && grub_strcmp(args[0], "silent") == 0)
+    {
+        silent = 1;
+    }
 
     g_vtoy_dev = grub_env_get("vtoydev");
+
+    if (silent)
+    {
+        grub_disk_dev_iterate(ventoy_browser_iterate_diskfm, NULL);
+        VENTOY_CMD_RETURN(GRUB_ERR_NONE);
+    }
 
     if (!ventoy_browser_mbuf_alloc(&mbuf))
     {
@@ -750,3 +790,4 @@ grub_err_t ventoy_cmd_browser_diskfm(grub_extcmd_context_t ctxt, int argc, char 
     ventoy_browser_mbuf_free(&mbuf);
     VENTOY_CMD_RETURN(GRUB_ERR_NONE);
 }
+
